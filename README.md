@@ -1,21 +1,10 @@
-# React + TypeScript + Vite
+# Zentra website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The website for Zentra, a design studio. Static files only: there is no build step.
 
-While this project uses React, Vite supports many popular JS frameworks. [See all the supported frameworks](https://vitejs.dev/guide/#scaffolding-your-first-vite-project).
+| Path | What it is |
+|---|---|
+| `site/` | The pages, styles, script, fonts and images that are served |
+| `vercel.json` | Hosting settings: clean URLs, response headers, the folder to serve |
 
-## Deploy Your Own
-
-Deploy your own Vite project with Vercel.
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/vercel/examples/tree/main/framework-boilerplates/vite-react&template=vite-react)
-
-_Live Example: https://vite-react-example.vercel.app_
-
-### Deploying From Your Terminal
-
-You can deploy your new Vite project with a single command from your terminal using [Vercel CLI](https://vercel.com/download):
-
-```shell
-$ vercel
-```
+Every push to `main` is deployed by Vercel.
