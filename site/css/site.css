@@ -162,6 +162,7 @@ svg.wm{display:block;width:100%;height:auto;overflow:hidden;user-select:none}
 .meta-list div:last-child{border-bottom:1px solid var(--hairline)}
 .meta-list dt{color:var(--white-60)}
 .meta-list dd{margin:0}
+.case-side .live-link{display:flex;margin-top:16px}
 .case-head{padding:28px var(--pad-r) 40px var(--pad-l)}
 .tag{display:inline-block;background:var(--graphite);color:var(--white);font:500 12px/15.6px var(--font-mono);letter-spacing:.48px;text-transform:uppercase;padding:4px 8px;border-radius:2px;font-variation-settings:normal}
 .case-head h2{font:500 64px/67.2px var(--font-sans);letter-spacing:-2.35px;color:var(--white);margin:18px 0 32px;max-width:900px}

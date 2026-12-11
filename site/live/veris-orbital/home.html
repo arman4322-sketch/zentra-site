@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Veris Orbital — Earth damage intelligence</title>
+  <meta name="description" content="Multispectral satellites that detect deforestation, burn scars and land degradation from orbit." />
+  <link href="vendor/fonts/fonts.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script>if (!/[?&]v=a(&|$)/.test(location.search)) document.documentElement.classList.add("v-b");</script>
+  <script>
+    // UI scale: 1 at the 1440×900 design size; grows (and gently shrinks) with the viewport on desktop
+    (function () {
+      var set = function () {
+        var w = window.innerWidth, h = window.innerHeight;
+        var u = w <= 860 ? 1 : Math.min(3, Math.max(0.8, Math.min(w / 1440, h / 900)));
+        window.UI_SCALE = u;
+        document.documentElement.style.setProperty('--u', u.toFixed(4));
+      };
+      set();
+      window.addEventListener('resize', set);
+    })();
+  </script>
+
+  <script src="vendor/gsap/gsap.min.js"></script>
+  <script src="vendor/gsap/ScrollTrigger.min.js"></script>
+  <script src="vendor/lenis/lenis.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div class="loader__inner mono">
+      <span>VERIS / SYSTEM BOOT</span>
+      <div class="loader__bar"><i id="loaderBar"></i></div>
+      <span id="loaderPct">000%</span>
+    </div>
+  </div>
+
+  <canvas id="webgl"></canvas>
+
+  <!-- dial around the planet (hero) -->
+  <div class="dial" id="dial">
+    <svg viewBox="-60 -60 120 120" aria-hidden="true">
+      <g id="dialTicks"></g>
+      <g id="dialSpin">
+        <circle r="56" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="0.15" stroke-dasharray="0.6 1.4" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 3D-anchored HTML layers -->
+  <div class="labels" id="labels"></div>
+  <div class="readout mono" id="readout">
+    <div class="readout__head"><i></i>TILE AMZ-0412 <span id="rStatus">ACQUIRING</span></div>
+    <div class="readout__key">
+      <div class="readout__kpi readout__kpi--alert"><span>FLAGGED AREA</span><b><em id="rArea">0</em><small>HA</small></b></div>
+      <div class="readout__kpi"><span>Δ BASELINE</span><b><em id="rDelta">+0.0%</em></b></div>
+    </div>
+    <div class="readout__bands" id="rBandsViz"></div>
+    <div class="readout__row"><span>BAND</span><b id="rBand">B01 · 443 NM</b></div>
+    <div class="readout__row"><span>NDVI μ</span><b id="rNdvi">0.000</b></div>
+    <div class="readout__row"><span>COORD</span><b>10.05°S 62.84°W</b></div>
+    <svg class="readout__spark" id="rSparkSvg" viewBox="0 0 220 50" preserveAspectRatio="none">
+      <polyline class="base" points="0,8 220,8" />
+      <polyline id="rSpark" points="" />
+      <circle id="rSparkDot" r="2.2" cx="-10" cy="0" />
+      <text x="0" y="50">2016</text>
+      <text x="196" y="50">2026</text>
+    </svg>
+  </div>
+
+  <!-- Navigation -->
+  <header class="nav">
+    <a class="logo" href="#hero"><i class="logo__mark"></i>VERIS<span>ORBITAL</span></a>
+    <nav class="nav__links mono">
+      <a href="#scan">System</a>
+      <a href="#detect">Detections</a>
+      <a href="#platform">Platform</a>
+      <a href="#cta">Data access</a>
+    </nav>
+    <a class="btn btn--sm" href="#cta">Request access</a>
+  </header>
+
+  <!-- HUD -->
+  <aside class="hud mono" aria-hidden="true">
+    <div class="hud__bl">
+      <div><span>LAT</span><b id="hLat">00.000°N</b></div>
+      <div><span>LON</span><b id="hLon">000.000°E</b></div>
+      <div><span>ALT</span><b id="hAlt">0 KM</b></div>
+    </div>
+    <div class="hud__br">
+      <div class="hud__stage"><b id="hStage">01</b><span>/ 05</span><em id="hStageName">ORBIT</em></div>
+      <div class="hud__prog"><i id="hProg"></i></div>
+    </div>
+    <div class="hud__tr"><i class="dot"></i>LIVE · 24 SAT · <span id="hClock">00:00:00</span> UTC</div>
+  </aside>
+
+  <main>
+    <!-- 01 HERO — viewfinder -->
+    <section class="sec hero" id="hero">
+      <div class="hero__screen">
+        <div class="vf reveal" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+          <span class="vf__ruler"></span><span class="vf__ruler vf__ruler--b"></span>
+          <span class="vf__ruler vf__ruler--l"></span><span class="vf__ruler vf__ruler--r"></span>
+        </div>
+
+        <!-- Hero B: live scan log + headline with inline scan tile -->
+        <div class="hero__content hb vb">
+          <div class="hb__log mono reveal" aria-hidden="true"><span class="hb__idx">[ 01 ]</span><i class="dot dot--alert"></i><span id="hbLog">Scanning AMZ-0412</span><i class="hb__caret"></i></div>
+          <h1 class="h1 hb__title lines">
+            <span class="line"><span>Seeing the damage</span></span>
+            <span class="line"><span><i class="hb__tile" aria-hidden="true"><canvas id="hbTile" width="64" height="64"></canvas></i> before it <em class="hb__spread">spreads.</em></span></span>
+          </h1>
+          <div class="hb__foot reveal">
+            <div class="actions">
+              <a class="btn btn--solid" href="#scan">Explore the system <i class="arr">→</i></a>
+              <a class="btn" href="#detect">Live map</a>
+            </div>
+            <p class="hb__lead">24 multispectral satellites flag forest loss, burn scars and degraded land — <b>within hours</b>.</p>
+          </div>
+        </div>
+
+        <div class="hero__content va">
+          <div class="kicker mono reveal"><span>[ 01 ] Earth observation constellation</span><span class="kicker__r"><i class="dot"></i>Imaging</span></div>
+          <h1 class="h1 lines"><span class="line"><span>Seeing the damage</span></span><span class="line"><span>before it spreads.</span></span></h1>
+          <div class="hero__body reveal">
+            <p class="lead">Veris builds and operates multispectral satellites that scan the planet's surface and flag where natural systems are breaking down — forest loss, burn scars, degraded land — within hours.</p>
+            <div class="actions">
+              <a class="btn btn--solid" href="#scan">Explore the system <i class="arr">→</i></a>
+              <a class="btn" href="#detect">Live map</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero__meta mono reveal" aria-hidden="true"><span>550 km SSO</span><span>3 m / px</span><span>12 bands</span><span>24 sat</span></div>
+
+        <div class="hero__scroll mono reveal">Scroll to descend <i></i></div>
+      </div>
+
+      <div class="hero__orbit">
+        <div class="orbit-card fade-up">
+          <div class="orbit-card__head">
+            <div class="kicker mono"><span>[ 01.1 ] Constellation</span><span class="kicker__r">4× daily revisit</span></div>
+            <h2 class="h2">Every hectare on Earth,<br />re-measured four times a day.</h2>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat__k mono">01</span><b><em data-count="24">0</em></b><span class="stat__l">Satellites in orbit</span></div>
+            <div class="stat"><span class="stat__k mono">02</span><b><em data-count="550">0</em><small>km</small></b><span class="stat__l">Sun-synchronous orbit</span></div>
+            <div class="stat"><span class="stat__k mono">03</span><b><em data-count="3">0</em><small>m</small></b><span class="stat__l">Ground resolution</span></div>
+            <div class="stat"><span class="stat__k mono">04</span><b><em data-count="6">0</em><small>h</small></b><span class="stat__l">Global revisit</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 SCAN -->
+    <section class="sec scan" id="scan">
+      <div class="scan__sticky">
+        <!-- Scan B: rolling step numeral + tab strip -->
+        <div class="sb vb">
+          <div class="kicker mono"><span>[ 02 ] How it works</span><span class="kicker__r" id="sbName">Acquire</span></div>
+          <div class="sb__num" aria-hidden="true">
+            <span class="sb__win"><span class="sb__roll" id="sbRoll"><i>01</i><i>02</i><i>03</i><i>04</i></span></span><small class="mono">/ 04</small>
+          </div>
+          <div class="sb__body">
+            <div class="sb-step is-active">
+              <h3>Capture in 12 spectral bands.</h3>
+              <p>A push-broom sensor sweeps a 120&nbsp;km swath at 3&nbsp;m — from visible light to shortwave infrared, where stressed vegetation can't hide.</p>
+              <div class="sb__spec mono"><span class="sb__cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>443 → 2190 nm</div>
+            </div>
+            <div class="sb-step">
+              <h3>Map vegetation health, pixel by pixel.</h3>
+              <p>Onboard models compute vegetation, moisture and burn indices against this exact place's 10-year baseline.</p>
+              <div class="sb__spec mono"><b>NDVI</b> 0.81 <span class="sb__arr">→</span> <b class="hot">0.54</b></div>
+            </div>
+            <div class="sb-step">
+              <h3>Flag the loss, not the noise.</h3>
+              <p>Clouds, seasons and harvests are filtered out. What remains is clustered, measured and ranked — an alert in under 40&nbsp;minutes.</p>
+              <div class="sb__spec mono"><b class="hot">3</b> clusters · <b class="hot">312</b> ha · 38 min</div>
+            </div>
+            <div class="sb-step">
+              <h3>Every alert ships with proof.</h3>
+              <p>A georeferenced before / after for each cluster, ready for rangers, insurers and regulators.</p>
+              <div class="sb__spec mono"><b>2016</b> <span class="sb__arr">⇄</span> <b>2026</b> · GeoJSON · PDF</div>
+            </div>
+          </div>
+          <ol class="sb__tabs mono" id="sbTabs"><li><i></i>Acquire</li><li><i></i>Analyze</li><li><i></i>Detect</li><li><i></i>Verify</li></ol>
+        </div>
+
+        <div class="kicker mono scan__head va"><span>[ 02 ] How it works</span><div class="steps__bars"><i></i><i></i><i></i><i></i></div></div>
+        <ol class="steps va">
+          <li class="step is-active">
+            <span class="mono step__k"><b>01</b> / 04 — Acquire</span>
+            <h3>Capture in 12 spectral bands.</h3>
+            <p>A push-broom sensor sweeps a 120&nbsp;km swath at 3&nbsp;m resolution — from visible light to shortwave infrared, where stressed and burned vegetation can't hide.</p>
+          </li>
+          <li class="step">
+            <span class="mono step__k"><b>02</b> / 04 — Analyze</span>
+            <h3>Map vegetation health, pixel by pixel.</h3>
+            <p>Onboard models compute vegetation, moisture and burn indices and trace where they fall below this exact place's 10-year baseline.</p>
+          </li>
+          <li class="step">
+            <span class="mono step__k"><b>03</b> / 04 — Detect</span>
+            <h3>Flag the loss, not the noise.</h3>
+            <p>Clouds, seasons and harvests are filtered out. What remains is clustered, measured and ranked by severity — an alert in under 40&nbsp;minutes.</p>
+          </li>
+          <li class="step">
+            <span class="mono step__k"><b>04</b> / 04 — Verify</span>
+            <h3>Every alert ships with proof.</h3>
+            <p>A georeferenced before / after for each cluster, ready for rangers, insurers and regulators — no analyst required.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 03 DETECTIONS -->
+    <section class="sec detect" id="detect">
+      <div class="detect__sticky">
+        <!-- Detections B: pixel tiles, linked to the globe -->
+        <div class="detect__panel db vb">
+          <div class="kicker mono"><span>[ 03 ] Live detections</span><span class="kicker__r"><i class="dot dot--alert"></i><b id="dbFocus">AMZ-0412</b></span></div>
+          <h2 class="h2">10 active alerts<br />across 6 continents.</h2>
+          <ul class="db__grid mono" id="dbGrid"></ul>
+          <div class="db__legend mono"><span><i></i>Flagged pixel</span><span>Total <b>≈ 28,560 ha</b></span></div>
+        </div>
+
+        <div class="detect__panel va">
+          <p class="eyebrow mono">[ 03 ] Live detections</p>
+          <h2 class="h2">10 active alerts<br />across 6 continents.</h2>
+          <ul class="feed mono" id="feed"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 PLATFORM -->
+    <section class="sec platform" id="platform">
+      <div class="platform__sticky">
+        <div class="platform__copy">
+          <p class="eyebrow mono">[ 04 ] Platform</p>
+          <h2 class="h2">From orbit to your<br />dashboard in 40 minutes.</h2>
+          <ol class="pf-steps">
+            <li class="is-active"><span class="mono">01 — Ingest</span><p>Every downlink becomes analysis-ready alerts, streamed straight into your workspace.</p></li>
+            <li><span class="mono">02 — Monitor</span><p>One live map for every forest, grassland and watershed you're responsible for.</p></li>
+            <li><span class="mono">03 — Act</span><p>Open any alert for imagery proof, impact metrics and a one-click report.</p></li>
+          </ol>
+        </div>
+
+        <div class="dash-wrap">
+          <div class="dash" id="dash">
+            <div class="dash__top">
+              <div class="dash__brand"><i class="logo__mark"></i>VERIS<span>Console</span></div>
+              <div class="dash__crumb mono"><span>Global Watch</span><em>/</em><b id="dCrumb">Overview</b></div>
+              <div class="dash__search mono"><svg viewBox="0 0 12 12"><circle cx="5" cy="5" r="3.5" /><path d="M8 8l3 3" /></svg>Search region or alert ID</div>
+              <div class="dash__live mono"><i class="dot"></i>Streaming · <b id="dPackets">0</b> scenes</div>
+            </div>
+            <div class="dash__body">
+              <nav class="dash__rail" aria-hidden="true">
+                <i class="on"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" /><rect x="9" y="2" width="5" height="5" /><rect x="2" y="9" width="5" height="5" /><rect x="9" y="9" width="5" height="5" /></svg></i>
+                <i><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c2.5 3 2.5 9 0 12M8 2c-2.5 3-2.5 9 0 12" /></svg></i>
+                <i><svg viewBox="0 0 16 16"><path d="M8 2l6 11H2z" /><path d="M8 7v3" /></svg></i>
+                <i><svg viewBox="0 0 16 16"><path d="M2 13h12M4 13V8M8 13V4M12 13V6" /></svg></i>
+                <i><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z" /><path d="M3 6h10" /></svg></i>
+              </nav>
+
+              <!-- Screen 1: overview -->
+              <div class="dash__screen dash__overview" id="dOverview">
+                <div class="kpis">
+                  <div class="kpi"><span class="mono">Forest loss · 30d</span><b><em data-k="18412">0</em><small>ha</small></b><i class="mono">▲ 12.4% vs prev.</i></div>
+                  <div class="kpi kpi--alert"><span class="mono">Active alerts</span><b><em data-k="128">0</em></b><i class="mono">+23 today</i></div>
+                  <div class="kpi"><span class="mono">Carbon at risk</span><b><em data-k="2.41" data-dec="2">0</em><small>Mt CO₂</small></b><i class="mono">above-ground est.</i></div>
+                  <div class="kpi"><span class="mono">Coverage</span><b><em data-k="99.2" data-dec="1">0</em><small>%</small></b><i class="mono">revisit 6 h</i></div>
+                </div>
+                <div class="panel panel--map">
+                  <header><b>Disturbance heatmap</b><span class="mono">Global · 30 days</span>
+                    <div class="chips mono"><span class="on">All</span><span>Forest</span><span>Burn</span><span>Soil</span></div>
+                  </header>
+                  <div class="map" id="dMap">
+                    <div class="map__inner" id="dMapInner">
+                      <canvas id="mapBase"></canvas>
+                      <canvas id="mapHeat"></canvas>
+                    </div>
+                    <div class="map__legend mono"><span>Low</span><i></i><span>High</span></div>
+                    <div class="map__coords mono">EQUIRECT · WGS84</div>
+                  </div>
+                </div>
+                <div class="panel panel--queue">
+                  <header><b>Alert queue</b><span class="mono">By severity</span></header>
+                  <ul class="queue mono" id="dQueue"></ul>
+                </div>
+                <div class="panel panel--chart">
+                  <header><b>Hectares lost per day</b><span class="mono">Last 30 days</span><span class="hdr__r mono">Total <b>18,412</b> ha</span></header>
+                  <div class="chart">
+                    <div class="chart__y mono" id="dBarsY"></div>
+                    <div class="chart__plot">
+                      <div class="bars" id="dBars"></div>
+                      <div class="chart__avg mono" id="dBarsAvg"><span></span></div>
+                      <div class="chart__peak mono" id="dBarsPeak"></div>
+                    </div>
+                    <div class="chart__x mono"><span>26 Oct</span><span>09 Nov</span><span>24 Nov</span></div>
+                  </div>
+                </div>
+                <div class="panel panel--regions">
+                  <header><b>Top regions</b><span class="mono">30 days</span><span class="hdr__r mono">ha · share</span></header>
+                  <ul class="regions mono" id="dRegions"></ul>
+                </div>
+              </div>
+
+              <!-- Screen 2: alert detail -->
+              <div class="dash__screen dash__detail" id="dDetail">
+                <div class="panel det__img">
+                  <header><b>AMZ-0412 · Imagery</b><span class="mono">3 m · true colour · 24 Nov 09:12 UTC</span></header>
+                  <div class="det__view" id="dView">
+                    <canvas id="imgBefore"></canvas>
+                    <canvas id="imgAfter"></canvas>
+                    <i class="det__split" id="dSplit"></i>
+                    <span class="det__tag mono det__tag--l">Baseline · 2016</span>
+                    <span class="det__tag mono det__tag--r">Current · 2026</span>
+                  </div>
+                </div>
+                <div class="det__side">
+                  <div class="det__head">
+                    <span class="chip mono"><i></i>High severity</span>
+                    <h4>Mechanized clearing</h4>
+                    <p class="mono">Rondônia, BR · 10.05°S 62.84°W</p>
+                  </div>
+                  <div class="det__metrics">
+                    <div><span class="mono">Area</span><b>312<small>ha</small></b></div>
+                    <div><span class="mono">Δ NDVI</span><b>−0.27</b></div>
+                    <div><span class="mono">Confidence</span><b>97<small>%</small></b></div>
+                    <div><span class="mono">Clusters</span><b>3</b></div>
+                  </div>
+                  <div class="det__trend">
+                    <span class="mono">NDVI · 2016 → 2026</span>
+                    <svg viewBox="0 0 220 56" preserveAspectRatio="none"><polyline id="dTrend" points="" /></svg>
+                  </div>
+                  <div class="det__actions">
+                    <a class="btn btn--sm btn--solid" href="#">Notify authority</a>
+                    <a class="btn btn--sm" href="#">Export GeoJSON</a>
+                  </div>
+                </div>
+                <ol class="det__pipe mono">
+                  <li class="done"><i></i><span>Acquired</span><b>09:12</b></li>
+                  <li class="done"><i></i><span>Analyzed</span><b>09:31</b></li>
+                  <li class="done"><i></i><span>Alert issued</span><b>09:52</b></li>
+                  <li class="now"><i></i><span>Ranger notified</span><b>pending</b></li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 CTA -->
+    <section class="sec cta" id="cta">
+      <div class="cta__inner">
+        <div class="kicker mono cta__kicker"><span>[ 05 ] Data access</span><span class="kicker__r"><i class="dot dot--alert"></i>Forest lost since you arrived · <b id="ctaHa">0.0</b> ha</span></div>
+        <div class="cta__frame">
+          <i></i><i></i><i></i><i></i>
+          <h2 class="h1 cta__title">Give the planet an early warning system.</h2>
+        </div>
+        <ul class="cta__specs mono">
+          <li><span>Delivery</span><b>REST · GeoJSON · Webhooks</b></li>
+          <li><span>Alert latency</span><b>&lt; 40 min</b></li>
+          <li><span>Coverage</span><b>Global · every 6 h</b></li>
+        </ul>
+        <div class="actions actions--center">
+          <a class="btn btn--solid" href="#">Request API access <i class="arr">→</i></a>
+          <a class="btn" href="#">Talk to our team</a>
+        </div>
+      </div>
+      <footer class="foot mono">
+        <span>© 2026 Veris Orbital</span>
+        <span>Earth intelligence for forests, grasslands &amp; soil</span>
+        <span>Kyiv · Lisbon · Toulouse</span>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

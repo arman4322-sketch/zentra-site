@@ -1,0 +1,14 @@
+Veris Orbital: third-party files
+
+This vendor folder holds copies of public releases, kept next to the page so that it does not depend on outside hosting.
+They are unchanged unless a line below says otherwise. Each stays under its own licence.
+
+- three 0.170.0 (MIT), https://github.com/mrdoob/three.js
+- GSAP 3.12.5 and ScrollTrigger (GreenSock standard licence), https://gsap.com/standard-license
+- Lenis 1.1.13 (MIT), https://github.com/darkroomengineering/lenis
+- Geist and Geist Mono typefaces (SIL Open Font License 1.1), packaged by Fontsource
+
+Other third-party files in this build, with thanks:
+
+- Earth day, night and cloud maps (assets/textures/8k_earth_daymap.jpg, 8k_earth_nightmap.jpg, 2k_earth_clouds.jpg): Solar System Scope, https://www.solarsystemscope.com/textures/, Creative Commons Attribution 4.0 International
+- Earth normal and specular maps (assets/textures/earth_normal_2048.jpg, earth_specular_2048.jpg): from the three.js examples, https://github.com/mrdoob/three.js
