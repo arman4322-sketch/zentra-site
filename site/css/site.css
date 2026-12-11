@@ -246,7 +246,8 @@ textarea.field{height:auto;min-height:132px;padding:9px 0;line-height:24px;resiz
 .ledger{padding:0 var(--pad-r) 96px var(--pad-l)}
 .ledger-row{display:grid;grid-template-columns:44px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1.75fr) 48px 16px;gap:16px;align-items:center;padding:20px 0;border-bottom:1px solid var(--hairline);font:400 14px/18.2px var(--font-sans);color:var(--body-grey)}
 .ledger-row.head{padding:12px 0;border-top:1px solid var(--hairline)}
-.ledger-row strong{font:500 24px/28.8px var(--font-sans);letter-spacing:-.48px;color:var(--white)}
+.ledger-row strong{display:flex;align-items:center;gap:14px;font:500 24px/28.8px var(--font-sans);letter-spacing:-.48px;color:var(--white)}
+.c-logo{flex:none;display:block;width:40px;height:40px;border-radius:2px;box-shadow:0 0 0 1px var(--hairline)}
 a.ledger-row{transition:background-color .3s var(--ease-std)}
 a.ledger-row:hover,a.ledger-row:focus-visible{background:var(--fill-03)}
 a.ledger-row .icon{color:var(--white);opacity:.45;transition:opacity .3s var(--ease-std),transform .3s var(--ease-out)}
@@ -318,10 +319,12 @@ a.ledger-row:hover .icon{opacity:1;transform:translateX(3px)}
   .ledger-row{grid-template-columns:32px minmax(0,1fr) 16px;gap:4px 12px;padding:16px 0}
   .ledger-row.head,.ledger-row .c-scope,.ledger-row .c-year{display:none}
   .ledger-row .c-sector{grid-column:2;grid-row:2}
+  .ledger-row:has(.c-logo) .c-sector{padding-left:44px}
   .ledger-row .icon{grid-column:3;grid-row:1}
   .ledger-row.add .c-scope{display:block;grid-column:2;grid-row:2}
   .ledger-row.add .s-text{grid-column:2/4}
-  .ledger-row strong{font-size:20px;line-height:24px}
+  .ledger-row strong{font-size:20px;line-height:24px;gap:12px}
+  .c-logo{width:32px;height:32px}
   .big-links a{font-size:28px;line-height:34px;letter-spacing:-1px;padding-top:20px;padding-bottom:20px}
   .phones{padding-top:64px}
   .phone-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-right:calc(var(--pad-r) * -1);padding-right:var(--pad-r)}
