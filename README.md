@@ -9,3 +9,9 @@ The website for Zentra, a design studio. Static files only: there is no build st
 | `vercel.json` | Hosting settings: clean URLs, response headers, redirects, the folder to serve |
 
 Every push to `main` is deployed by Vercel.
+
+## Hidden until the real content is ready
+
+Client quotes, project results and client briefs are wrapped in `<template data-pending="...">`, so visitors do not see
+them. To publish one, replace the demo text inside and remove the `<template>` tags around it. The footer's
+"Testimonials" links are wrapped the same way.
